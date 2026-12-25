@@ -32,7 +32,7 @@ button:focus-visible,.bar:focus-visible{outline:2px solid #4b9cc6;outline-offset
 .long img{position:absolute;left:-30px;width:390px;max-width:none}
 .long:active{transform:scale(.975)}
 /* 공통 상단 */
-.back{left:14px;top:24px;width:44px;height:44px}
+.back{left:14px;top:34px;width:44px;height:44px}
 .back img{width:32px;margin:6px}
 .menu{right:20px;top:30px;width:60px;height:60px;pointer-events:none}
 .menu button{position:absolute;inset:0;border-radius:50%;transition:transform .42s cubic-bezier(.3,1.25,.5,1),opacity .25s ease,visibility 0s .42s}
@@ -213,27 +213,37 @@ for(const t of ['pointerup','pointercancel'])track.addEventListener(t,e=>{
   const f=fingers.get(e.pointerId);if(f){press(f.m.x,f.m.y,f.p.x,f.p.y);fingers.delete(e.pointerId)}});
 
 /* ── 02 촛불 + 하트 슬라이더 ─────────────────── */
-// 피그마 'light' 벡터의 원본 좌표. 매 프레임 점을 움직여 흔들리게 함
+// 피그마 'light' 벡터의 원본 좌표. 외곽선을 잘게 나눠 매 프레임 좌우로 비틀며 흔들리게 함
 const LIGHT='M5.93 79.96C4.3 79.96 2.31 75.12 1.71 74.03C.91 72.59 .83 70.23 .74 66.23C.7 64.33 1.26 63.07 1.81 61.22C2.49 58.95 1.71 55.14 1.38 53.95C1.01 52.62 .77 51.02 .42 49.06C-.2 45.69 -.08 42.78 .42 41.1C.91 39.4 1.81 37.44 2.81 36.16C4.29 34.25 5.83 34.11 7.04 31.78C8.18 29.57 9.03 26.38 9.15 24.11C9.54 16.48 7.45 11.33 7.04 9.86C6.56 8.16 8.26 3.83 8.09 3.29C7.69 1.95 6.61 1.88 5.45 2.19C4.97 2.21 2.31 5.51 2.23 5.84C1.83 7.41 2.91 2.81 3.51 1.88C4.08 1 4.93 .63 6 .25C8.41 -.61 9.21 .95 9.9 1.61C10.58 2.25 11.07 3.77 11.43 5.08C11.79 6.38 12.01 7.68 12.23 8.99C12.46 10.39 12.56 12.56 12.69 14.9C12.9 18.41 12.89 20.59 13.16 22.67C13.37 24.28 13.76 26.03 14.17 27.61C14.6 29.23 15.29 31.45 15.71 33.14C16.18 35.09 16.78 37 16.97 39.22C17.37 43.88 13.57 46.37 13.16 47.67C11.78 52.05 18.67 60.82 15.79 68.46C14.92 70.79 15.14 72.18 14.53 73.75C13.96 75.26 13.51 76.37 12.85 76.91C11.05 77.24 10.71 80.13 9.78 79.96C9.55 79.91 6.1 80.07 5.93 79.96Z';
-const tokens=LIGHT.match(/[MCZ]|-?\d*\.?\d+/g), light=$('light'), glow=$('glow');
-let slide=0, size=1, wind=0, gust=0, out=false, outAt=-1e9;
-function flamePath(t,sz,life){
-  // life: 0 평온 → 1 꺼지기 직전. 작아질수록 더 빠르고 크게 떨림
-  const sp=1+life*1.5, amp=(calm?.35:1)*(2.6+life*4);
-  const tall=sz*(1+.035*Math.sin(t*5.1*sp)+.025*Math.sin(t*11.3*sp)+life*.13*Math.sin(t*17)*Math.sin(t*6.1));
-  const wide=Math.pow(sz,.62)*(1+.05*Math.sin(t*7.3*sp+1));
-  let s='',xy=0,x=0;
-  for(const k of tokens){
-    if(k==='M'||k==='C'||k==='Z'){s+=k;continue}
-    if(!xy){x=+k;xy=1;continue}
-    xy=0;
-    const h=clamp((80-k)/80), bend=Math.pow(h,1.35);
-    const wave=Math.sin(t*3.4*sp-h*3.2)*.62+Math.sin(t*6.7*sp-h*5.4+1.3)*.3+Math.sin(t*1.3)*.4;
-    const X=8.6+(x-8.6)*wide+bend*(wave*amp+wind)*Math.pow(sz,.5);
-    const Y=80-(80-k)*tall+bend*Math.abs(wind)*.28*sz;
-    s+=X.toFixed(2)+' '+Y.toFixed(2)+' ';
+const light=$('light'), glow=$('glow');
+// 곡선 → 촘촘한 외곽선 점 [x, 높이 0(심지)~1(끝), 그 높이에서의 중심 x]
+const outline=(()=>{
+  const n=LIGHT.match(/-?\d*\.?\d+/g).map(Number), pts=[];
+  for(let i=2;i<n.length;i+=6){
+    const a=[n[i-2],n[i-1]],b=n.slice(i,i+2),c=n.slice(i+2,i+4),d=n.slice(i+4,i+6);
+    for(let k=0;k<6;k++){const t=k/6,u=1-t,q=j=>u*u*u*a[j]+3*u*u*t*b[j]+3*u*t*t*c[j]+t*t*t*d[j];pts.push([q(0),clamp((80-q(1))/80)])}
   }
-  return s;
+  const raw=[],N=40;
+  for(let i=0;i<=N;i++){let lo=99,hi=-99;for(const p of pts)if(Math.abs(p[1]-i/N)<.03){lo=Math.min(lo,p[0]);hi=Math.max(hi,p[0])}raw.push(lo<99?(lo+hi)/2:8.6)}
+  const mid=raw.map((_,i)=>{let a=0,c=0;for(let j=Math.max(0,i-3);j<=Math.min(N,i+3);j++){a+=raw[j];c++}return a/c});
+  return pts.map(([x,h])=>{const f=h*N,i=Math.min(N-1,f|0);return[x,h,mid[i]+(mid[i+1]-mid[i])*(f-i)]});
+})();
+const TWIST=calm?.35:1;                            // 비틀림 세기 (0이면 비틀리지 않음)
+let slide=0, size=1, wind=0, gust=0, out=false, outAt=-1e9, phase=0;
+function flamePath(p,sz){
+  const tall=sz*(1+.022*Math.sin(p*2.3)), wide=Math.pow(sz,.62), move=Math.pow(sz,.8);
+  let s='';
+  for(const [x,h,c] of outline){
+    const free=h*h*(3-2*h), hold=clamp(h*3);       // 심지 쪽은 고정, 위로 갈수록 자유롭게
+    // 아래에서 위로 타고 오르는 비틀림: 몸통 곡선이 좌우로 뒤집히고, 리본처럼 폭이 좁아졌다 넓어짐
+    const curl=1-TWIST*hold*(.62-.62*Math.cos(p*1.25-h*2.4));
+    const turn=1-TWIST*hold*.26*(1-Math.cos(p*1.7-h*5.2));
+    const sway=TWIST*free*(3.4*Math.sin(p*1.55-h*3.1)+1.5*Math.sin(p*.83+1));
+    const X=8.6+(c-8.6)*curl*wide+(x-c)*turn*wide+(sway+free*wind)*move;
+    const Y=80-80*h*tall+free*Math.abs(wind)*.2*sz;
+    s+=(s?'L':'M')+X.toFixed(2)+' '+Y.toFixed(2);
+  }
+  return s+'Z';
 }
 function smokePath(t,age,side){
   const top=clamp(age/1500)*92, from=clamp((age-700)/2200)*80; let s='';
@@ -243,11 +253,12 @@ function smokePath(t,age,side){
 }
 function drawFlame(now,dt){
   const t=now/1000, target=out?0:1-.8*slide;
-  size+=(target-size)*(1-Math.exp(-dt*(out?11:9)));
-  gust*=Math.exp(-dt*5); wind+=(gust-wind)*(1-Math.exp(-dt*12));
+  phase+=dt*(1.25+slide*.35);                      // 속도가 바뀌어도 움직임이 튀지 않도록 누적
+  size+=(target-size)*(1-Math.exp(-dt*(out?9:6)));
+  gust*=Math.exp(-dt*3); wind+=(gust-wind)*(1-Math.exp(-dt*4.5));
   if(size<.012&&out)light.setAttribute('d','');
-  else light.setAttribute('d',flamePath(t,size,out?1:slide));
-  glow.style.opacity=clamp(size*(.86+.1*Math.sin(t*5.1)+.06*Math.sin(t*12.7)));
+  else light.setAttribute('d',flamePath(phase,size));
+  glow.style.opacity=clamp(size*(.9+.08*Math.sin(phase*1.9)));
   glow.style.transform=`translateY(${(1-size)*42}px) scale(${.45+.55*size})`;
   const age=now-outAt-120, a=out&&age>0?clamp(age/250)*clamp(1-(age-900)/1900):0;
   for(const [id,side,k] of [['smoke1',1,.85],['smoke2',-1,.55]]){
@@ -258,7 +269,7 @@ const bar=$('bar'), heart=$('heart'), RUN=147;     // 170 - 하트 폭 23
 { let d='M.75 9';for(let x=3;x<=169;x+=2.5)d+=`L${x} ${(9+(Math.sin(x*1.7)+Math.sin(x*.61))*.2).toFixed(2)}`;$('line').setAttribute('d',d) }
 function setSlide(v,instant){
   v=clamp(v);
-  gust=instant?0:clamp(gust+(v-slide)*75,-16,16);  // 당기는 속도만큼 바람이 붊
+  gust=instant?0:clamp(gust+(v-slide)*32,-9,9);  // 당기는 속도만큼 바람이 붊
   slide=v;
   const was=out; out=v>=.985;
   if(out&&!was)outAt=performance.now();
